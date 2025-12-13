@@ -1,4 +1,3 @@
-// src/controllers/inventory/inventory.controller.js
 const InventoryService = require('../services/inventory.service');
 
 class InventoryController {

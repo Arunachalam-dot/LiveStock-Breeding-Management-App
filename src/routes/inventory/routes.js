@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const InventoryController = require('../../controllers/inventory.service');
+const InventoryController = require('../../controllers/inventory.controller');
 
 /* GET /api/inventory/search?q=searchTerm */
 router.get('/search', InventoryController.searchInventory);

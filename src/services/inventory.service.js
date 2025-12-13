@@ -34,7 +34,7 @@ class InventoryService {
       if (err.name === 'SequelizeValidationError') {
         const messages = err.errors.map(e => e.message).join(', ');
         throw new Error(messages);
-      }
+      } 
       throw err;
     }
   }

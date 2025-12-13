@@ -1,10 +1,12 @@
 const { sequelize } = require('../config/database');
 const Inventory = require('./inventory.model');
+const Profile = require('./profile.model');
 
 
 const db = {
   sequelize,
   Inventory,
+  Profile
   // Farmer,
 };
 
