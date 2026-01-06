@@ -20,6 +20,8 @@ const startServer = async () => {
   }
 };
 
+// node server.js
+
 /* Graceful shutdown */
 const shutdown = async (signal) => {
   console.log(`${signal} received. Shutting down gracefully...`);

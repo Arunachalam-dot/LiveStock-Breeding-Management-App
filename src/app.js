@@ -11,10 +11,16 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Routes
-const profileRoutes = require('./routes/\/profile/routes');
+const profileRoutes = require('./routes/profile/routes');
+const farmersRoutes = require('./routes/farmers/routes');
+const animalsRoutes = require('./routes/animals/routes');
+const uploadRoutes = require('./routes/upload/routes');
 
 app.use('/api/profile', profileRoutes);
 app.use('/api/inventory', inventoryRoutes);
+app.use('/api/farmers', farmersRoutes);
+app.use('/api/animals', animalsRoutes);
+app.use('/api/upload', uploadRoutes);
 
 // Health check route
 app.get('/health', (req, res) => {

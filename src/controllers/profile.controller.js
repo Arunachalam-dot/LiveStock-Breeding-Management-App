@@ -19,19 +19,19 @@ class ProfileController {
     }
   }
 
-  // POST /api/profile/check-exists - Check if profile exists by mobile
+  // POST /api/profile/check-exists - Check if profile exists by mobile, email, or registered_number
   static async checkProfileExists(req, res) {
     try {
-      const { mobile } = req.body;
-      
-      if (!mobile) {
+      const { mobile, email, registered_number } = req.body;
+
+      if (!mobile && !email && !registered_number) {
         return res.status(400).json({
           success: false,
-          message: 'Mobile number is required',
+          message: 'Mobile number, email, or registered number is required',
         });
       }
 
-      const result = await ProfileService.checkProfileExists(mobile);
+      const result = await ProfileService.checkProfileExists({ mobile, email, registered_number });
       res.status(200).json({
         success: true,
         data: result,

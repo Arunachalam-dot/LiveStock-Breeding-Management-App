@@ -82,12 +82,77 @@ const Profile = sequelize.define('Profile', {
     type: DataTypes.TEXT,
     allowNull: true,
   },
+  district: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  state: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  dob: {
+    type: DataTypes.DATEONLY,
+    allowNull: true,
+  },
+  gender: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+  },
   registered_number: {
     type: DataTypes.STRING(50),
     allowNull: true,
     unique: {
       msg: 'Registered number already exists',
     },
+  },
+  veterinary_degree_certificate: {
+    type: DataTypes.STRING(500),
+    allowNull: true,
+  },
+  additional_certificates: {
+    type: DataTypes.STRING(500),
+    allowNull: true,
+  },
+  specialization: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  address_line_1: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  address_line_2: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  pincode: {
+    type: DataTypes.STRING(10),
+    allowNull: true,
+  },
+  employed_in: {
+    type: DataTypes.STRING(100),
+    allowNull: true,
+  },
+  business_name: {
+    type: DataTypes.STRING(255),
+    allowNull: true,
+  },
+  business_gstin: {
+    type: DataTypes.STRING(20),
+    allowNull: true,
+  },
+  status: {
+    type: DataTypes.ENUM('incomplete', 'under_review', 'active'),
+    defaultValue: 'incomplete',
+    allowNull: false,
+  },
+  is_profile_filled: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+  },
+  is_verified: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
   },
   is_active: {
     type: DataTypes.BOOLEAN,

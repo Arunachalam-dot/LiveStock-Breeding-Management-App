@@ -7,23 +7,67 @@ class ProfileService {
   // Create new profile (called after OTP verification in mobile app)
   static async createProfile(data) {
     try {
-      // Check if mobile or email already exists
-      const existingProfile = await Profile.findOne({
+      // Check if mobile, email, or registered_number already exists
+      const whereConditions = [
+        { mobile: data.mobile },
+        { email: data.email }
+      ];
+
+      if (data.registered_number) {
+        whereConditions.push({ registered_number: data.registered_number });
+      }
+
+      const existingProfiles = await Profile.findAll({
         where: {
-          [Op.or]: [
-            { mobile: data.mobile },
-            { email: data.email }
-          ]
+          [Op.or]: whereConditions
         }
       });
 
-      if (existingProfile) {
-        throw new Error('Mobile number or email already exists');
+      if (existingProfiles.length > 0) {
+        // Check if there is any active profile
+        const activeProfile = existingProfiles.find(p => p.is_active);
+
+        if (activeProfile) {
+          if (activeProfile.mobile === data.mobile) throw new Error('Mobile number already exists');
+          if (activeProfile.email === data.email) throw new Error('Email address already exists');
+          if (data.registered_number && activeProfile.registered_number === data.registered_number) {
+            throw new Error('Registered number already exists');
+          }
+          // Fallback generic error
+          throw new Error('Profile with these details already exists');
+        }
+
+        // If we are here, it means all matching profiles are inactive (soft deleted).
+        // We will reactivate the first one we found.
+        let profileToReactivate = existingProfiles.find(p => p.mobile === data.mobile);
+        if (!profileToReactivate) {
+          profileToReactivate = existingProfiles.find(p => p.email === data.email);
+        }
+        if (!profileToReactivate) {
+          profileToReactivate = existingProfiles[0];
+        }
+
+        // Reactivate and update
+        const updatedData = {
+          ...data,
+          is_active: true,
+          status: 'incomplete',
+        };
+
+        await profileToReactivate.update(updatedData);
+
+        // Generate token
+        const token = this.generateToken(profileToReactivate.getJWTPayload());
+
+        return {
+          profile: profileToReactivate,
+          token,
+        };
       }
 
-      // Create profile
+      // Create new profile
       const profile = await Profile.create(data);
-      
+
       // Generate token
       const token = this.generateToken(profile.getJWTPayload());
 
@@ -76,10 +120,33 @@ class ProfileService {
     }
   }
 
-  // Check if profile exists by mobile
-  static async checkProfileExists(mobile) {
+  // Check if profile exists by mobile, email, or registered_number
+  static async checkProfileExists(data) {
     try {
-      const profile = await Profile.findOne({ where: { mobile } });
+      const whereConditions = [];
+      if (data.mobile) whereConditions.push({ mobile: data.mobile });
+      if (data.email) whereConditions.push({ email: data.email });
+      if (data.registered_number) whereConditions.push({ registered_number: data.registered_number });
+
+      if (whereConditions.length === 0) {
+        // If nothing provided, we can't check. But to avoid erroring out if logic deeper expects something, let's just return false
+        // or throw. Controller guarantees at least one.
+        return { exists: false, profile: null };
+      }
+
+      // Check for ANY active profile (even if inactive, it blocks registration of unique fields usually unless we use the reactivation logic)
+      // Actually, for 'check-exists' purposes for the UI to show "Already registered", we should probably show true if IT EXISTS (even inactive)
+      // OR we can mimic create logic: if inactive, we might say "doesn't exist" to allow registration flow (which then reactivates).
+      // However, if we say "doesn't exist" and they try to register with DIFFERENT details but same unique key, it might conflict if we don't handle it perfectly.
+      // But we just handled reactivation.
+      // IF the user wants "Registered number already exists", that implies we SHOULD return true if it is taken.
+
+      const profile = await Profile.findOne({
+        where: {
+          [Op.or]: whereConditions
+        }
+      });
+
       return {
         exists: !!profile,
         profile: profile || null,
@@ -144,7 +211,7 @@ class ProfileService {
 
       // Soft delete - just deactivate
       await profile.update({ is_active: false });
-      
+
       return { message: 'Profile deactivated successfully' };
     } catch (err) {
       throw err;
@@ -155,7 +222,7 @@ class ProfileService {
   static async getAllProfiles(filters = {}) {
     try {
       const where = {};
-      
+
       if (filters.is_active !== undefined) {
         where.is_active = filters.is_active;
       }
