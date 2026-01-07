@@ -72,11 +72,6 @@ const Profile = sequelize.define('Profile', {
   profile_image: {
     type: DataTypes.STRING(500),
     allowNull: true,
-    validate: {
-      isUrl: {
-        msg: 'Profile image must be a valid URL',
-      },
-    },
   },
   address: {
     type: DataTypes.TEXT,

@@ -106,7 +106,7 @@ class FarmerService {
 
         } catch (err) {
             await transaction.rollback();
-            console.log("ERROR-->",err);
+            console.log("ERROR-->", err);
             if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
                 const messages = err.errors.map(e => e.message).join(', ');
                 throw new Error(messages);
@@ -166,6 +166,13 @@ class FarmerService {
             }
 
             await farmer.update(data);
+            await farmer.reload();
+
+            // Sign URL
+            if (farmer.farmer_photo) {
+                farmer.dataValues.farmer_photo = await UploadService.getSignedUrl(farmer.farmer_photo);
+            }
+
             return farmer;
         } catch (err) {
             if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {

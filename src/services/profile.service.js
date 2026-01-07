@@ -1,7 +1,7 @@
-// src/services/profile/profile.service.js
 const jwt = require('jsonwebtoken');
 const Profile = require('../models/profile.model');
 const { Op } = require('sequelize');
+const UploadService = require('../services/upload.service');
 
 class ProfileService {
   // Create new profile (called after OTP verification in mobile app)
@@ -59,6 +59,9 @@ class ProfileService {
         // Generate token
         const token = this.generateToken(profileToReactivate.getJWTPayload());
 
+        // Sign URLs
+        await this._signProfileUrls(profileToReactivate);
+
         return {
           profile: profileToReactivate,
           token,
@@ -70,6 +73,9 @@ class ProfileService {
 
       // Generate token
       const token = this.generateToken(profile.getJWTPayload());
+
+      // Sign URLs
+      await this._signProfileUrls(profile);
 
       return {
         profile,
@@ -91,6 +97,10 @@ class ProfileService {
       if (!profile) {
         throw new Error('Profile not found');
       }
+
+      // Sign URLs
+      await this._signProfileUrls(profile);
+
       return profile;
     } catch (err) {
       throw err;
@@ -110,6 +120,9 @@ class ProfileService {
 
       // Generate token
       const token = this.generateToken(profile.getJWTPayload());
+
+      // Sign URLs
+      await this._signProfileUrls(profile);
 
       return {
         profile,
@@ -159,10 +172,15 @@ class ProfileService {
   // Update profile
   static async updateProfile(id, data) {
     try {
+      console.log(`[ProfileService.updateProfile] ID: ${id}`);
+      console.log(`[ProfileService.updateProfile] Incoming Data:`, JSON.stringify(data, null, 2));
+
       const profile = await Profile.findByPk(id);
       if (!profile) {
         throw new Error('Profile not found');
       }
+
+      console.log(`[ProfileService.updateProfile] Current Profile Data:`, JSON.stringify(profile.toJSON(), null, 2));
 
       // Check if trying to update mobile to an existing one
       if (data.mobile && data.mobile !== profile.mobile) {
@@ -190,9 +208,18 @@ class ProfileService {
         }
       }
 
+      console.log(`[ProfileService.updateProfile] Performing update...`);
       await profile.update(data);
+
+      await profile.reload();
+      console.log(`[ProfileService.updateProfile] Updated Profile Data:`, JSON.stringify(profile.toJSON(), null, 2));
+
+      // Sign URLs
+      await this._signProfileUrls(profile);
+
       return profile;
     } catch (err) {
+      console.error(`[ProfileService.updateProfile] Error:`, err);
       if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
         const messages = err.errors.map(e => e.message).join(', ');
         throw new Error(messages);
@@ -240,6 +267,9 @@ class ProfileService {
         order: [['created_at', 'DESC']],
       });
 
+      // Sign URLs for all profiles
+      await Promise.all(profiles.map(p => this._signProfileUrls(p)));
+
       return profiles;
     } catch (err) {
       throw err;
@@ -261,6 +291,21 @@ class ProfileService {
       return jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
     } catch (err) {
       throw new Error('Invalid or expired token');
+    }
+  }
+
+  // Private helper to sign all profile URLs
+  static async _signProfileUrls(profile) {
+    if (!profile) return;
+
+    if (profile.profile_image) {
+      profile.dataValues.profile_image = await UploadService.getSignedUrl(profile.profile_image);
+    }
+    if (profile.veterinary_degree_certificate) {
+      profile.dataValues.veterinary_degree_certificate = await UploadService.getSignedUrl(profile.veterinary_degree_certificate);
+    }
+    if (profile.additional_certificates) {
+      profile.dataValues.additional_certificates = await UploadService.getSignedUrl(profile.additional_certificates);
     }
   }
 }

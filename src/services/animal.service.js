@@ -105,6 +105,13 @@ class AnimalService {
             }
 
             await animal.update(data);
+            await animal.reload();
+
+            // Sign URL
+            if (animal.animal_photo) {
+                animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
+            }
+
             return animal;
         } catch (err) {
             if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
