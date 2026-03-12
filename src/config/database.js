@@ -22,7 +22,7 @@ const connectDB = async () => {
   try {
     await sequelize.authenticate();
     console.log('Connected to MySQL database using Sequelize');
-    
+
     /* Sync models with database */
     await sequelize.sync({ alter: process.env.NODE_ENV === 'development' });
     console.log('Database synchronized');

@@ -8,6 +8,11 @@ const Profile = sequelize.define('Profile', {
     defaultValue: DataTypes.UUIDV4,
     primaryKey: true,
   },
+  name_title: {
+    type: DataTypes.ENUM('Mr.', 'Miss.', 'Mrs.', 'Dr.'),
+    allowNull: true,
+    defaultValue: null,
+  },
   display_name: {
     type: DataTypes.STRING(100),
     allowNull: false,
@@ -137,7 +142,7 @@ const Profile = sequelize.define('Profile', {
     allowNull: true,
   },
   status: {
-    type: DataTypes.ENUM('incomplete', 'under_review', 'active'),
+    type: DataTypes.ENUM('incomplete', 'under_review', 'active', 'rejected', 'revoked'),
     defaultValue: 'incomplete',
     allowNull: false,
   },
@@ -157,6 +162,36 @@ const Profile = sequelize.define('Profile', {
     type: DataTypes.DATE,
     allowNull: true,
   },
+  role: {
+    type: DataTypes.ENUM('doctor', 'admin', 'ai_practitioner'),
+    defaultValue: 'doctor',
+    allowNull: false,
+  },
+  approval_status: {
+    type: DataTypes.ENUM('pending', 'approved', 'rejected', 'revoked'),
+    defaultValue: 'pending',
+    allowNull: false,
+  },
+  fcm_token: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Firebase Cloud Messaging token for push notifications',
+  },
+  has_seen_approval_notification: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: false,
+    comment: 'Tracks if the user has seen the account approval success screen',
+  },
+  rejection_reason: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Reason for rejection if the profile is rejected',
+  },
+  revocation_reason: {
+    type: DataTypes.TEXT,
+    allowNull: true,
+    comment: 'Reason for revoking access if the profile is revoked',
+  },
 }, {
   tableName: 'profile',
   timestamps: true,
@@ -172,6 +207,8 @@ Profile.prototype.getJWTPayload = function () {
     mobile: this.mobile,
     email: this.email,
     display_name: this.display_name,
+    role: this.role,
+    approval_status: this.approval_status,
   };
 };
 

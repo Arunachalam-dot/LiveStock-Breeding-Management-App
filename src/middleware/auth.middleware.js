@@ -33,9 +33,19 @@ const protect = async (req, res, next) => {
       });
     }
 
+    // Check if user is revoked
+    if (user.approval_status === 'revoked') {
+      return res.status(403).json({
+        success: false,
+        code: 'ACCOUNT_REVOKED',
+        message: 'Your account access has been revoked.',
+        revocation_reason: user.revocation_reason,
+      });
+    }
+
     // Check if user is active
     if (!user.is_active) {
-      return res.status(401).json({
+      return res.status(403).json({
         success: false,
         message: 'Account is deactivated',
       });
@@ -80,7 +90,7 @@ const optionalAuth = async (req, res, next) => {
         req.user = user;
       }
     }
-    
+
     next();
   } catch (err) {
     // Continue without user if token is invalid
@@ -88,7 +98,21 @@ const optionalAuth = async (req, res, next) => {
   }
 };
 
+// Restrict to specific roles
+const restrictTo = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You do not have permission to perform this action',
+      });
+    }
+    next();
+  };
+};
+
 module.exports = {
   protect,
   optionalAuth,
+  restrictTo,
 };

@@ -41,12 +41,23 @@ const Farmer = sequelize.define('Farmer', {
             },
         },
     },
+    profile_id: {
+        type: DataTypes.UUID,
+        allowNull: false,
+        references: {
+            model: 'profile',
+            key: 'id',
+        },
+        onUpdate: 'CASCADE',
+        onDelete: 'CASCADE',
+    },
     farmer_photo: {
         type: DataTypes.STRING(500),
         allowNull: true,
-        // We removed isUrl validation because we might store relative paths/keys like "uploads/..."
-        // which might not strictly validate as URL depending on Sequelize version/validator.
-        // But let's keep it simple string for S3 key storage.
+    },
+    whatsapp_mobile: {
+        type: DataTypes.STRING(20),
+        allowNull: true,
     },
 }, {
     tableName: 'farmers',

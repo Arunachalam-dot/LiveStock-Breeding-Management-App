@@ -14,7 +14,7 @@ class UploadService {
         this.bucketName = process.env.AWS_BUCKET_NAME || 'thara-nutrition-bucket';
     }
 
-    // Upload file (Private)
+    /* Upload file (Private) */
     async uploadFile(file) {
         try {
             const fileExtension = path.extname(file.originalname);
@@ -32,21 +32,19 @@ class UploadService {
 
             await this.s3Client.send(command);
 
-            // Return ONLY the S3 Key
+            /* Return ONLY the S3 Key */
             return fileName;
         } catch (err) {
             console.error('S3 Upload Error:', err);
-            // Throw the specific error message to help debugging
             throw new Error(`Failed to upload file: ${err}`);
         }
     }
 
-    // Generate Presigned URL
     async getSignedUrl(key) {
         try {
             if (!key) return null;
 
-            // Check if it's already a full URL (legacy support)
+            /* Check if it's already a full URL (legacy support) */
             if (key.startsWith('http')) return key;
 
             const command = new GetObjectCommand({
@@ -54,7 +52,7 @@ class UploadService {
                 Key: key,
             });
 
-            // Expires in 60 minutes (3600 seconds)
+            /* Expires in 60 minutes (3600 seconds) */
             const url = await getSignedUrl(this.s3Client, command, { expiresIn: 3600 });
             return url;
         } catch (err) {

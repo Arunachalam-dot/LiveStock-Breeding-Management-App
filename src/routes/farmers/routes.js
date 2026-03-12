@@ -1,6 +1,10 @@
 const express = require('express');
 const router = express.Router();
 const FarmerController = require('../../controllers/farmer.controller');
+const { protect } = require('../../middleware/auth.middleware');
+
+// All farmer routes require authentication
+router.use(protect);
 
 // Create farmer
 router.post('/', FarmerController.createFarmer);

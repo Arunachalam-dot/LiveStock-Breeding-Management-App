@@ -1,22 +1,17 @@
 const Animal = require('../models/animal.model');
-const Farmer = require('../models/farmer.model'); // For validation
+const Farmer = require('../models/farmer.model');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const UploadService = require('./upload.service');
 
 class AnimalService {
 
-    // Helper: Generate next Pet ID (e.g., P-1001)
     static async generateNextPetId(transaction = null) {
         try {
-            // Find the animal with the highest pet_id that matches the pattern P-XXXX
-            // We can sort by id desc or created_at desc, but really we want the max numeric value of pet_id.
-            // Since pet_id is string, we'll fetch the last created one. 
-            // A robust way is to fetch last record by createdAt.
             const lastAnimal = await Animal.findOne({
                 where: {
                     pet_id: {
-                        [Op.regexp]: '^P-[0-9]+$' // Only consider IDs matching our pattern
+                        [Op.regexp]: '^P-[0-9]+$'
                     }
                 },
                 order: [['created_at', 'DESC']],
@@ -40,9 +35,12 @@ class AnimalService {
         }
     }
 
-    // Create new animal
     static async createAnimal(data) {
         try {
+            /* Normalize incoming data for camelCase/snake_case consistency */
+            if (data.petId && !data.pet_id) data.pet_id = data.petId;
+            if (data.animalId && !data.animal_id) data.animal_id = data.animalId;
+
             /* Validate farmer existence */
             const farmer = await Farmer.findByPk(data.farmer_id);
             if (!farmer) {
@@ -57,11 +55,26 @@ class AnimalService {
             const animal = await Animal.create(data);
 
             // Sign URL for response
+            let signedPhoto = null;
             if (animal.animal_photo) {
-                animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
+                signedPhoto = await UploadService.getSignedUrl(animal.animal_photo);
             }
 
-            return animal;
+            // Return only requested fields
+            const allowedFields = [
+                'id', 'farmer_id', 'species', 'name', 'pet_id',
+                'breed', 'milk_yield', 'animal_id', 'notes'
+            ];
+
+            const filteredData = {};
+            allowedFields.forEach(field => {
+                filteredData[field] = animal.dataValues[field];
+            });
+
+            filteredData.animal_photo = signedPhoto;
+            filteredData.animal_photo_path = animal.animal_photo;
+
+            return filteredData;
         } catch (err) {
             if (err.name === 'SequelizeValidationError' || err.name === 'SequelizeUniqueConstraintError') {
                 const messages = err.errors.map(e => e.message).join(', ');
@@ -71,13 +84,18 @@ class AnimalService {
         }
     }
 
-    static async getAnimalById(id) {
+    static async getAnimalById(id, profileId = null) {
         try {
             const animal = await Animal.findByPk(id, {
-                include: [{ model: Farmer, as: 'farmer', attributes: ['id', 'owner_name', 'mobile'] }]
+                include: [{ model: Farmer, as: 'farmer', attributes: ['id', 'owner_name', 'mobile', 'profile_id'] }]
             });
             if (!animal) {
                 throw new Error('Animal not found');
+            }
+
+            // Verify ownership if profileId is provided
+            if (profileId && animal.farmer && animal.farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
             }
 
             // Sign URL
@@ -85,17 +103,48 @@ class AnimalService {
                 animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
             }
 
-            return animal;
+            // Sign URL
+            let signedPhoto = null;
+            if (animal.animal_photo) {
+                signedPhoto = await UploadService.getSignedUrl(animal.animal_photo);
+            }
+
+            // Return only requested fields
+            const allowedFields = [
+                'id', 'farmer_id', 'species', 'name', 'pet_id',
+                'breed', 'milk_yield', 'animal_id', 'notes'
+            ];
+
+            const filteredData = {};
+            allowedFields.forEach(field => {
+                filteredData[field] = animal.dataValues[field];
+            });
+
+            filteredData.animal_photo = signedPhoto;
+            filteredData.animal_photo_path = animal.animal_photo;
+
+            if (animal.farmer) {
+                filteredData.farmer = animal.farmer;
+            }
+
+            return filteredData;
         } catch (err) {
             throw err;
         }
     }
 
-    static async updateAnimal(id, data) {
+    static async updateAnimal(id, data, profileId = null) {
         try {
-            const animal = await Animal.findByPk(id);
+            const animal = await Animal.findByPk(id, {
+                include: [{ model: Farmer, as: 'farmer', attributes: ['id', 'profile_id'] }]
+            });
             if (!animal) {
                 throw new Error('Animal not found');
+            }
+
+            // Verify ownership if profileId is provided
+            if (profileId && animal.farmer && animal.farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
             }
 
             /* If updating pet_id, check uniqueness */
@@ -122,12 +171,20 @@ class AnimalService {
         }
     }
 
-    static async deleteAnimal(id) {
+    static async deleteAnimal(id, profileId = null) {
         try {
-            const animal = await Animal.findByPk(id);
+            const animal = await Animal.findByPk(id, {
+                include: [{ model: Farmer, as: 'farmer', attributes: ['id', 'profile_id'] }]
+            });
             if (!animal) {
                 throw new Error('Animal not found');
             }
+
+            // Verify ownership if profileId is provided
+            if (profileId && animal.farmer && animal.farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
+            }
+
             await animal.destroy();
             return { message: 'Animal deleted successfully' };
         } catch (err) {
@@ -142,14 +199,137 @@ class AnimalService {
                 order: [['created_at', 'DESC']],
             });
 
-            // Sign URLs
-            await Promise.all(animals.map(async (animal) => {
+            // Return only requested fields
+            const allowedFields = [
+                'id', 'farmer_id', 'species', 'name', 'pet_id',
+                'breed', 'milk_yield', 'animal_id', 'notes'
+            ];
+
+            return await Promise.all(animals.map(async (animal) => {
+                const filteredData = {};
+                allowedFields.forEach(field => {
+                    filteredData[field] = animal.dataValues[field];
+                });
+
+                // Sign URL
+                let signedPhoto = null;
                 if (animal.animal_photo) {
-                    animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
+                    signedPhoto = await UploadService.getSignedUrl(animal.animal_photo);
                 }
+                filteredData.animal_photo = signedPhoto;
+                filteredData.animal_photo_path = animal.animal_photo;
+
+                return filteredData;
+            }));
+        } catch (err) {
+            throw err;
+        }
+    }
+
+    static async getAllAnimals(filters = {}) {
+        try {
+            const { search, profile_id, sort, page, limit, species } = filters;
+            const where = {};
+            const farmerWhere = {};
+
+            // Filter by profile_id (required for scoping)
+            if (profile_id) {
+                farmerWhere.profile_id = profile_id;
+            }
+
+            if (search) {
+                // If search looks like a phone number (e.g. contains digits), clean it. Otherwise use as is.
+                const isPhoneSearch = /^\+?\d+$/.test(search.replace(/\s+/g, ''));
+                let phoneSearch1 = search;
+                let phoneSearch2 = search;
+
+                if (isPhoneSearch) {
+                    const cleanedPhone = search.replace(/\D/g, '').slice(-10); // get last 10 digits
+                    phoneSearch1 = `+91 ${cleanedPhone}`;
+                    phoneSearch2 = cleanedPhone;
+                }
+
+                where[Op.or] = [
+                    { pet_id: { [Op.like]: `%${search}%` } },
+                    { name: { [Op.like]: `%${search}%` } },
+                    { species: { [Op.like]: `%${search}%` } },
+                    { '$farmer.owner_name$': { [Op.like]: `%${search}%` } },
+                    { '$farmer.mobile$': { [Op.like]: `%${phoneSearch1}%` } },
+                    { '$farmer.mobile$': { [Op.like]: `%${phoneSearch2}%` } }
+                ];
+            }
+
+
+            if (species) {
+                where.species = species;
+            }
+
+            const { parseSort, getPagination } = require('./../utils/query.utils');
+            const order = parseSort(sort, 'created_at');
+            const { limit: l, offset } = getPagination(page, limit);
+
+            // Get total count for this profile
+            const total_count = await Animal.count({
+                include: [{
+                    model: Farmer,
+                    as: 'farmer',
+                    where: farmerWhere
+                }]
+            });
+
+            const { count: filtered_count, rows: animals } = await Animal.findAndCountAll({
+                where,
+                order,
+                limit: l,
+                offset,
+                distinct: true,
+                include: [{
+                    model: Farmer,
+                    as: 'farmer',
+                    where: farmerWhere,
+                    attributes: ['id', 'owner_name', 'mobile', 'profile_id', 'address']
+                }]
+            });
+
+            // Return only requested fields
+            const allowedFields = [
+                'id', 'farmer_id', 'species', 'name', 'pet_id',
+                'breed', 'milk_yield', 'animal_id', 'notes'
+            ];
+
+            const result = await Promise.all(animals.map(async (animal) => {
+                const filteredData = {};
+                allowedFields.forEach(field => {
+                    filteredData[field] = animal.dataValues[field];
+                });
+
+                // Sign URL
+                let signedPhoto = null;
+                if (animal.animal_photo) {
+                    signedPhoto = await UploadService.getSignedUrl(animal.animal_photo);
+                }
+                filteredData.animal_photo = signedPhoto;
+                filteredData.animal_photo_path = animal.animal_photo;
+
+                if (animal.farmer) {
+                    filteredData.farmer = animal.farmer;
+                }
+                return filteredData;
             }));
 
-            return animals;
+            // Determine sort string for metadata
+            const currentSort = sort || 'createdAt:desc';
+
+            return {
+                animals: result,
+                meta: {
+                    total_count,
+                    filtered_count,
+                    current_sort: currentSort,
+                    page: parseInt(page, 10) || 1,
+                    limit: l
+                }
+            };
         } catch (err) {
             throw err;
         }

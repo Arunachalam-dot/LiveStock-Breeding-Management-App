@@ -15,12 +15,24 @@ const profileRoutes = require('./routes/profile/routes');
 const farmersRoutes = require('./routes/farmers/routes');
 const animalsRoutes = require('./routes/animals/routes');
 const uploadRoutes = require('./routes/upload/routes');
+const notificationRoutes = require('./routes/notifications/routes');
+const adminRoutes = require('./routes/admin/routes');
+const masterRoutes = require('./routes/master/routes');
+const aiRecordsRoutes = require('./routes/ai-records/routes');
+const aiRoutes = require('./routes/ai/routes');
+const authRoutes = require('./routes/auth/routes');
 
+app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/farmers', farmersRoutes);
 app.use('/api/animals', animalsRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/master', masterRoutes);
+app.use('/api/ai-records', aiRecordsRoutes);
+app.use('/api/ai', aiRoutes);
 
 // Health check route
 app.get('/health', (req, res) => {

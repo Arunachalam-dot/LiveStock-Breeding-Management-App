@@ -29,6 +29,18 @@ const Animal = sequelize.define('Animal', {
             },
         },
     },
+    name: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+    },
+    breed: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+    },
+    milk_yield: {
+        type: DataTypes.STRING(100),
+        allowNull: true,
+    },
 
     animal_photo: {
         type: DataTypes.STRING(500),
@@ -53,6 +65,16 @@ const Animal = sequelize.define('Animal', {
         },
         onUpdate: 'CASCADE',
         onDelete: 'CASCADE',
+    },
+    practitioner_id: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        references: {
+            model: 'profile',
+            key: 'id',
+        },
+        onUpdate: 'CASCADE',
+        onDelete: 'SET NULL',
     },
 }, {
     tableName: 'animals',

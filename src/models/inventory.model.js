@@ -47,6 +47,16 @@ const Inventory = sequelize.define('Inventory', {
       },
     },
   },
+  profile_id: {
+    type: DataTypes.UUID,
+    allowNull: true, // Optional for now, assuming existing items might not have it
+    references: {
+      model: 'profile',
+      key: 'id',
+    },
+    onUpdate: 'CASCADE',
+    onDelete: 'SET NULL',
+  },
 }, {
   tableName: 'inventory',
   timestamps: true,

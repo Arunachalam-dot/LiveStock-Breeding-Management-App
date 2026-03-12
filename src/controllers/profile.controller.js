@@ -44,6 +44,22 @@ class ProfileController {
     }
   }
 
+  // POST /api/profile/acknowledge-approval - Acknowledge approval notification
+  static async acknowledgeApproval(req, res) {
+    try {
+      const result = await ProfileService.acknowledgeApproval(req.user.id);
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        message: err.message,
+      });
+    }
+  }
+
   // POST /api/profile/login-mobile - Login with mobile (after OTP verification)
   static async loginWithMobile(req, res) {
     try {
@@ -136,6 +152,22 @@ class ProfileController {
     }
   }
 
+  // DELETE /api/profile/me - Deactivate current user profile (Protected)
+  static async deleteCurrentProfile(req, res) {
+    try {
+      const result = await ProfileService.deleteProfile(req.user.id);
+      res.status(200).json({
+        success: true,
+        message: result.message,
+      });
+    } catch (err) {
+      res.status(400).json({
+        success: false,
+        message: err.message,
+      });
+    }
+  }
+
   // DELETE /api/profile/:id - Delete/Deactivate profile
   static async deleteProfile(req, res) {
     try {
@@ -165,6 +197,22 @@ class ProfileController {
         success: true,
         count: profiles.length,
         data: profiles,
+      });
+    } catch (err) {
+      res.status(500).json({
+        success: false,
+        message: err.message,
+      });
+    }
+  }
+
+  // GET /api/profile/:id/stats - Get individual dashboard stats
+  static async getDashboardStats(req, res) {
+    try {
+      const stats = await ProfileService.getIndividualDashboardStats(req.params.id);
+      res.status(200).json({
+        success: true,
+        data: stats,
       });
     } catch (err) {
       res.status(500).json({

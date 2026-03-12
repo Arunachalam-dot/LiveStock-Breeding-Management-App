@@ -1,6 +1,7 @@
 require('dotenv').config();
 const app = require('./src/app');
 const { connectDB, closeDB } = require('./src/config/database');
+require('./src/services/cron.service'); // Initialize Cron Jobs
 
 const PORT = process.env.PORT || 3000;
 

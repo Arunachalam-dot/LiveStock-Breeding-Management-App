@@ -116,11 +116,10 @@ class FarmerService {
 
         const createdFarmer = await this.getFarmerById(farmerId);
 
-        // Return fully populated farmer
         return createdFarmer;
     }
 
-    static async getFarmerById(id) {
+    static async getFarmerById(id, profileId = null) {
         try {
             const farmer = await Farmer.findByPk(id, {
                 include: [{ model: Animal, as: 'animals' }]
@@ -129,12 +128,29 @@ class FarmerService {
                 throw new Error('Farmer not found');
             }
 
-            // Sign URLs for nested animals
+            // Verify ownership if profileId is provided
+            if (profileId && farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
+            }
+
+            // Sign URLs and filter fields for nested animals
             if (farmer.animals && farmer.animals.length > 0) {
+                const allowedAnimalFields = [
+                    'id', 'farmer_id', 'species', 'name', 'pet_id',
+                    'breed', 'milk_yield', 'animal_id', 'notes', 'animal_photo'
+                ];
+
                 await Promise.all(farmer.animals.map(async (animal) => {
                     if (animal.animal_photo) {
                         animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
                     }
+
+                    // Filter attributes
+                    const filteredData = {};
+                    allowedAnimalFields.forEach(field => {
+                        filteredData[field] = animal.dataValues[field];
+                    });
+                    animal.dataValues = filteredData;
                 }));
             }
 
@@ -148,11 +164,16 @@ class FarmerService {
         }
     }
 
-    static async updateFarmer(id, data) {
+    static async updateFarmer(id, data, profileId = null) {
         try {
             const farmer = await Farmer.findByPk(id);
             if (!farmer) {
                 throw new Error('Farmer not found');
+            }
+
+            // Verify ownership if profileId is provided
+            if (profileId && farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
             }
 
             if (data.mobile && data.mobile !== farmer.mobile) {
@@ -164,6 +185,9 @@ class FarmerService {
                 const existing = await Farmer.findOne({ where: { email: data.email, id: { [Op.ne]: id } } });
                 if (existing) throw new Error('Email already exists');
             }
+
+            // Prevent changing profile_id
+            delete data.profile_id;
 
             await farmer.update(data);
             await farmer.reload();
@@ -183,12 +207,18 @@ class FarmerService {
         }
     }
 
-    static async deleteFarmer(id) {
+    static async deleteFarmer(id, profileId = null) {
         try {
             const farmer = await Farmer.findByPk(id);
             if (!farmer) {
                 throw new Error('Farmer not found');
             }
+
+            // Verify ownership if profileId is provided
+            if (profileId && farmer.profile_id !== profileId) {
+                throw new Error('Not authorized');
+            }
+
             await farmer.destroy();
             return { message: 'Farmer deleted successfully' };
         } catch (err) {
@@ -198,38 +228,90 @@ class FarmerService {
 
     static async getAllFarmers(filters = {}) {
         try {
+            const { search, profile_id, sort, page, limit, species } = filters;
             const where = {};
 
-            if (filters.search) {
+            // Filter by profile_id (required for scoping)
+            if (profile_id) {
+                where.profile_id = profile_id;
+            }
+
+            if (search) {
                 where[Op.or] = [
-                    { owner_name: { [Op.like]: `%${filters.search}%` } },
-                    { mobile: { [Op.like]: `%${filters.search}%` } },
-                    { email: { [Op.like]: `%${filters.search}%` } },
+                    { owner_name: { [Op.like]: `%${search}%` } },
+                    { mobile: { [Op.like]: `%${search}%` } },
+                    { email: { [Op.like]: `%${search}%` } },
                 ];
             }
 
-            const farmers = await Farmer.findAll({
+            const include = [{
+                model: Animal,
+                as: 'animals',
+                required: !!species,
+                where: species ? { species } : undefined
+            }];
+
+            const { parseSort, getPagination } = require('./../utils/query.utils');
+            const order = parseSort(sort);
+            const { limit: l, offset } = getPagination(page, limit);
+
+            // Get total count for this profile (ignoring filters)
+            const total_count = await Farmer.count({ where: { profile_id } });
+
+            const { count: filtered_count, rows: farmers } = await Farmer.findAndCountAll({
                 where,
-                order: [['created_at', 'DESC']],
-                include: [{ model: Animal, as: 'animals' }]
+                order,
+                limit: l,
+                offset,
+                distinct: true,
+                include
             });
 
-            // Sign URLs for all animals in all farmers
+            // Sign URLs and filter fields for nested animals
             await Promise.all(farmers.map(async (farmer) => {
                 if (farmer.farmer_photo) {
                     farmer.dataValues.farmer_photo = await UploadService.getSignedUrl(farmer.farmer_photo);
                 }
 
                 if (farmer.animals && farmer.animals.length > 0) {
+                    const allowedAnimalFields = [
+                        'id', 'farmer_id', 'species', 'name', 'pet_id',
+                        'breed', 'milk_yield', 'animal_id', 'notes', 'animal_photo'
+                    ];
+
                     await Promise.all(farmer.animals.map(async (animal) => {
+                        let signedPhoto = null;
                         if (animal.animal_photo) {
-                            animal.dataValues.animal_photo = await UploadService.getSignedUrl(animal.animal_photo);
+                            signedPhoto = await UploadService.getSignedUrl(animal.animal_photo);
                         }
+
+                        // Filter attributes
+                        const filteredData = {};
+                        allowedAnimalFields.forEach(field => {
+                            filteredData[field] = animal.dataValues[field];
+                        });
+
+                        filteredData.animal_photo = signedPhoto;
+                        filteredData.animal_photo_path = animal.animal_photo;
+
+                        animal.dataValues = filteredData;
                     }));
                 }
             }));
 
-            return farmers;
+            // Determine sort string for metadata
+            const currentSort = sort || 'createdAt:desc';
+
+            return {
+                farmers,
+                meta: {
+                    total_count,
+                    filtered_count,
+                    current_sort: currentSort,
+                    page: parseInt(page, 10) || 1,
+                    limit: l
+                }
+            };
         } catch (err) {
             throw err;
         }
