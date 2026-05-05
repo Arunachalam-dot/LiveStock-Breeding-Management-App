@@ -1,28 +1,34 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# Environment & Secrets
+.env
+.env.*
+firebase-adminsdk.json
 
-# dependencies
-/node_modules
-/logs
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Claude
+.claude/
+
+# Windows artifacts
+nul
+Thumbs.db
+
+# Node
 node_modules/
-/.pnp
-.pnp.js
+package-lock.json
 
-# testing
-/coverage
-catalyst-debug.log
-# production
-/build
-.build
-/.build
-client/build
+# Flutter
+.dart_tool/
+.packages
+build/
+*.iml
 
-# misc
-.DS_Store
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+# Android
+*.jks
+key.properties
+local.properties
 
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+# iOS
+Pods/
